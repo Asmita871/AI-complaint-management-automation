@@ -1,0 +1,5 @@
+Customer_Name,Customer_Email,Order_ID,Product,Complaint,Order_Amount,Previously_Contacted
+Rahul Sharma,rahul.test@example.com,TEST1001,Wireless Headphones,"I received damaged headphones. One side is not working.",2499,No
+Priya Mehta,priya.test@example.com,TEST1002,Laptop Stand,"My order has not been delivered even after the expected delivery date.",899,Yes
+Amit Verma,amit.test@example.com,TEST1003,Smart Watch,"The product battery drains very quickly.",3499,No
+Neha Patel,neha.test@example.com,TEST1004,Mobile Phone,"I was charged twice for the same order.",15999,Yes
