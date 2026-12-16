@@ -1,2 +1,403 @@
-# AI-complaint-management-automation
-AI-powered customer complaint processing and management automation using n8n, Google Gemini and Google Sheets.
+# AI-Powered Customer Complaint Management Automation System
+
+An AI-powered customer complaint processing and management workflow built using **n8n, Google Gemini, JavaScript, Google Sheets and Gmail**.
+
+The system automates the initial processing of customer complaints through duplicate detection, AI-based analysis, structured data storage and automated email notifications.
+
+---
+
+## 1. Project Overview
+
+Customer support teams regularly handle complaints related to damaged products, delivery delays, incorrect orders, payment issues and refund requests.
+
+Manually reviewing, categorising, prioritising and recording these complaints can involve repetitive administrative work.
+
+This project explores how AI and workflow automation can streamline the initial complaint-handling process.
+
+Customers submit complaints through an online form. The n8n workflow checks existing complaint records, identifies duplicate submissions and sends new complaints for AI analysis using Google Gemini.
+
+The processed information is stored in Google Sheets, and automated email notifications are sent to customers.
+
+**Project Type:** AI Workflow Automation  
+**Status:** Functional Prototype  
+**Primary Use Case:** Customer Complaint Processing
+
+## 2. Business Problem
+
+Businesses receiving customer complaints may face several operational challenges:
+
+| Business Problem | Potential Business Impact |
+|---|---|
+| Manual complaint categorisation | Repetitive work for support employees |
+| Difficulty identifying urgent complaints | Important issues may not receive timely attention |
+| Duplicate complaint submissions | Repeated processing of identical complaints |
+| Unstructured complaint records | Difficulties reviewing and tracking complaints |
+| Manual customer acknowledgements | Additional time spent on repetitive communication |
+
+The project addresses the initial processing and organisation of complaints, helping support teams work with structured information instead of manually organising every submission.
+
+## 3. Project Objectives
+
+The main objectives are to:
+
+1. Automate customer complaint intake.
+2. Detect exact duplicate complaints before AI processing.
+3. Use AI to classify complaints and identify their priority and sentiment.
+4. Recommend an appropriate support team and suggested action.
+5. Store customer complaints and AI-generated information in a structured format.
+6. Automate customer email notifications.
+7. Maintain a separate audit record of duplicate submissions.
+
+## 4. Proposed Solution
+
+The system combines rule-based logic, AI-based analysis and workflow automation.
+
+**Rule-based processing:** JavaScript checks whether an incoming complaint is an exact duplicate by comparing its Order ID and normalised complaint text against existing records.
+
+**AI-based processing:** Google Gemini analyses new complaints and generates structured information such as category, priority, sentiment, suggested team and recommended action.
+
+**Workflow orchestration:** n8n connects the form, JavaScript processing, Gemini, Google Sheets and Gmail into an automated process.
+
+Separating duplicate detection from AI analysis avoids sending identified duplicate submissions for unnecessary AI processing.
+
+## 5. System Architecture
+
+The workflow has two processing paths after the duplicate detection stage.
+
+### 5.1 Architecture Diagram
+
+### Customer Complaint Registration Form
+
+![Customer Complaint Form](docs/images/system_architecture.png)
+
+*Figure : Customer-facing form used to collect complaint details.*
+
+### 5.2 Actual Workflow Screenshot
+
+![Overall n8n workflow architecture](docs/images/workflow.png)
+
+*Figure : Overall n8n workflow showing complaint submission, duplicate detection, AI processing, database storage and email notifications.*
+
+### 5.3 Workflow Execution
+
+**Stage 1: Complaint Submission**
+
+The customer submits complaint details through the n8n Form Trigger.
+
+The form collects:
+
+- Customer Name
+- Customer Email
+- Order ID
+- Product / Service
+- Complaint Description
+- Order Amount
+- Previous Contacted Support?
+
+**Stage 2: Retrieve Existing Records**
+
+The Google Sheets Get Row(s) node retrieves existing complaint records using the submitted Order ID.
+
+The lookup is used to identify previously recorded complaints associated with the same order.
+
+**Stage 3: Duplicate Detection**
+
+A JavaScript Code node compares the new complaint with the retrieved records.
+
+The comparison uses:
+
+- Matching Order ID.
+- Matching complaint text after normalisation.
+
+The complaint normalisation process:
+
+1. Converts text to lowercase.
+2. Removes punctuation and special characters.
+3. Replaces repeated whitespace and line breaks with a single space.
+4. Removes leading and trailing whitespace.
+
+The customer's email address is not used as a duplicate-matching condition.
+
+**Stage 4: Conditional Routing**
+
+An If node checks the `isDuplicate` Boolean value generated by the JavaScript node.
+
+The workflow then follows one of two paths.
+
+#### Path A: Duplicate Complaint
+
+When an exact duplicate is detected:
+
+1. The submission is not added as another complaint record.
+2. The attempt is appended to a separate Execution Audit Log.
+3. A duplicate notification email is sent to the customer.
+4. Gemini analysis is skipped.
+
+#### Path B: New Complaint
+
+When no exact duplicate is found:
+
+1. The complaint is passed to the Basic LLM Chain.
+2. Google Gemini analyses the complaint using a configured prompt.
+3. The AI response is passed to a JavaScript Code node.
+4. The response is parsed and its expected fields are validated.
+5. The original form information and AI-generated information are combined.
+6. The resulting record is appended to the Complaints Google Sheets tab.
+7. A confirmation email is sent to the customer.
+
+## 6. Duplicate Detection Implementation
+
+Duplicate detection is implemented using JavaScript rather than AI.
+
+The system identifies an exact duplicate when both conditions are satisfied:
+
+- The submitted Order ID matches an existing Order ID.
+- The normalised complaint text matches an existing complaint for that order.
+
+### Example
+
+**Existing complaint:**
+
+"I received damaged headphones. One side is not working."
+
+**New submission:**
+
+"I RECEIVED DAMAGED HEADPHONES! One side is not working."
+
+If both submissions have the same Order ID, the system identifies the new submission as a duplicate.
+
+A different customer email does not change this matching decision.
+
+This implementation is designed to detect exact duplicates after basic text normalisation. It does not identify semantically similar complaints written in substantially different words.
+
+## 7. AI-Based Complaint Analysis
+
+Google Gemini is integrated through the n8n Basic LLM Chain.
+
+For each new complaint, the model generates the following structured fields:
+
+| AI Output | Description |
+|---|---|
+| AI_Category | Classifies the complaint type |
+| AI_Priority | Assigns Low, Medium, High or Critical priority |
+| Sentiment | Identifies customer sentiment |
+| Assigned_Team | Recommends an appropriate support team |
+| Suggested_Action | Generates a recommended next step |
+| Status | Sets the initial complaint status to Open |
+
+### Supported Complaint Categories
+
+- Product Damage
+- Delivery Delay
+- Wrong Product
+- Refund Request
+- Payment Issue
+- Product Quality
+- Technical Issue
+- Customer Service
+- Other
+
+### Priority Levels
+
+- Low
+- Medium
+- High
+- Critical
+
+### Sentiment Levels
+
+- Positive
+- Neutral
+- Negative
+- Very Negative
+
+## 8. JavaScript-Based AI Response Processing and Validation
+
+After Gemini generates its response, a JavaScript Code node processes the output.
+
+The implementation performs the following operations:
+
+1. Removes Markdown code-block formatting when present.
+2. Parses the response using `JSON.parse()`.
+3. Checks whether the response is a valid JSON object.
+4. Validates AI-generated fields against predefined allowed values.
+5. Checks whether `Suggested_Action` is present and non-empty.
+6. Combines the AI response with the original customer form data.
+
+The node also generates two validation fields:
+
+- `aiValidationPassed`: Indicates whether the expected fields passed validation.
+- `aiValidationErrors`: Contains validation errors when detected.
+
+**Current implementation note:** Although the JavaScript node generates validation results, a separate conditional validation branch has not yet been connected to prevent invalid AI responses from reaching the main Google Sheets Append Row node. Enforcing this validation is a planned improvement.
+
+## 9. Data Storage Design
+
+Google Sheets is used to maintain the complaint database and duplicate submission audit log.
+
+### 9.1 Complaints Sheet
+
+The main sheet stores customer details and AI-generated analysis.
+
+![complaint sheet](docs/images/complaint.png)
+
+
+| Field | Purpose |
+|---|---|
+| Ticket_ID | Complaint reference |
+| Submitted_At | Submission timestamp |
+| Customer_Name | Customer name |
+| Customer_Email | Customer email |
+| Order_ID | Order reference |
+| Product | Product or service |
+| Complaint | Original complaint description |
+| Order_Amount | Submitted order amount |
+| Previously_Contacted | Previous support contact information |
+| AI_Category | AI-generated complaint category |
+| AI_Priority | AI-generated priority |
+| Sentiment | AI-generated sentiment |
+| Assigned_Team | Suggested support team |
+| Suggested_Action | Recommended next step |
+| Status | Initial complaint status |
+
+### 9.2 Execution Audit Log
+
+A separate sheet records duplicate submission attempts.
+
+![audit log sheet](docs/images/auditlog.png)
+
+
+It contains:
+
+- Timestamp
+- Customer_Email
+- Order_ID
+- Category
+- Status
+- Details
+
+This allows duplicate attempts to be recorded without creating additional complaint entries in the main database.
+
+## 10. Email Automation
+
+The workflow uses Gmail nodes to send two types of notifications.
+
+**Duplicate notification:** Informs the customer that an identical complaint has already been submitted and that another complaint record has not been created.
+
+**New complaint confirmation:** Acknowledges receipt of a new complaint submission.
+
+These notifications automate the initial customer communication process. They do not indicate that the complaint has been resolved.
+
+## 11. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| n8n | Workflow orchestration and automation |
+| Google Gemini API | AI-based complaint analysis |
+| JavaScript | Duplicate detection and AI response processing |
+| Google Sheets | Complaint database and audit logging |
+| Gmail | Automated customer notifications |
+
+## 12. Testing and Validation
+
+The workflow was tested using sample customer complaints to verify complaint processing, duplicate detection, AI analysis, and email notifications.
+
+### 1. Complaint Records – Google Sheets
+
+The Complaints sheet stores customer complaint details along with AI-generated analysis, including complaint category, priority, sentiment, assigned team, suggested action, and status.
+
+![Complaint Records in Google Sheets](docs/images/complaints-sheet.png)
+
+*Figure: Complaint records with AI-generated analysis stored in Google Sheets.*
+
+### 2. Duplicate Submission Audit Log
+
+Duplicate submissions are recorded separately in the Execution Audit Log to maintain a record of detected duplicate attempts.
+
+![Duplicate Execution Audit Log](docs/images/duplicate-audit-log.png)
+
+*Figure: Audit log showing detected duplicate complaint submissions.*
+
+### 3. Email Notifications
+
+The workflow uses Gmail to send automated email notifications after complaint submission. Customers receive a confirmation email, while duplicate submissions trigger a separate notification.
+
+![Automated Email Notification](docs/images/email-notification.png)
+
+*Figure: Example of an automated email notification generated by the workflow.*
+
+### Test Cases
+
+| Test ID | Test Scenario | Expected Result | Status |
+|---|---|---|---|
+| TC01 | Submit a new product damage complaint | AI analysis generated, complaint saved in Google Sheets, and confirmation email sent | Passed |
+| TC05 | Submit the same complaint with the same Order ID but a different email address | Duplicate detected and recorded in the Execution Audit Log | Passed |
+| TC06 | Submit a different complaint using an existing Order ID | Treated as a new complaint and processed by AI | Passed |
+| TC07 | Submit the same complaint using a different Order ID | Treated as a new complaint and processed by AI | Passed |
+
+### Testing Outcome
+
+The tests verified that the workflow can:
+- Process new customer complaints.
+- Identify duplicate submissions based on Order ID and normalised complaint text.
+- Accept different complaints associated with the same Order ID.
+- Accept identical complaint descriptions associated with different Order IDs.
+- Store successfully processed complaints and generate email notifications.
+
+
+## 13. Setup and Configuration
+
+The project requires:
+
+- A running n8n instance.
+- A Google Gemini API key.
+- A Google account with access to Google Sheets.
+- Gmail access configured in n8n.
+
+### Setup Steps
+
+1. Export the n8n workflow as a JSON file.
+2. Import the workflow into your n8n instance.
+3. Configure the Google Gemini Chat Model credentials.
+4. Configure Google Sheets credentials.
+5. Select or configure the complaint database spreadsheet and required sheets.
+6. Configure Gmail credentials.
+7. Verify the form fields and Google Sheets column mappings.
+8. Submit test complaints and verify both workflow paths.
+
+
+## 14. Current Limitations
+
+The current implementation has the following limitations:
+
+- Google Gemini API usage is subject to applicable quota and rate limits.
+- Google Sheets is used as the data store rather than a dedicated database.
+- Duplicate detection identifies exact matches after basic text normalisation, not semantically similar complaints.
+- AI-generated results may be incorrect and require human review.
+- AI validation is implemented, but invalid results are not yet blocked by a separate conditional branch.
+- Error handling and retry mechanisms for Google Sheets and Gmail failures require further development.
+- The workflow has not yet been performance-tested under large or concurrent submission volumes.
+- The system does not independently resolve complaints, issue refunds, replace products or execute support-team decisions.
+
+## 15. Future Improvements
+
+Potential improvements include:
+
+- Enforcing AI response validation through conditional routing.
+- Adding error handling and retry mechanisms for failed integrations.
+- Exploring local AI models to reduce dependence on external API quotas.
+- Developing a complaint analytics dashboard.
+- Integrating with dedicated ticket management platforms.
+- Improving duplicate detection for semantically similar complaints.
+- Testing reliability with larger complaint volumes.
+- Adding role-based access and stronger data security controls.
+
+## 16. Project Outcome
+
+This project demonstrates the practical application of AI and workflow automation to a customer support use case.
+
+It combines rule-based duplicate detection, AI-based complaint analysis, structured data management and automated notifications in a connected workflow.
+
+The objective is to reduce repetitive initial complaint-processing work and provide support teams with organised information for further handling.
+
+---
